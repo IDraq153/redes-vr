@@ -1,0 +1,17 @@
+Copyright © Unity Technologies ApS
+
+XR Interaction Toolkit copyright © 2026 Unity Technologies. Licensed under the Unity Companion License for Unity-dependent projects
+
+Licensed under the Unity Companion License for Unity-dependent projects.
+Texto oficial completo y vigente de la licencia:
+https://unity.com/legal/licenses/unity-companion-license
+
+Este archivo es el aviso de licencia; no reproduce el texto completo.
+
+Rutas cubiertas en este repositorio:
+  REDES-VR/Assets/Samples/
+  REDES-VR/Assets/VRTemplateAssets/
+  REDES-VR/Assets/TextMesh Pro/
+
+Excepción: las fuentes incluidas en esas carpetas conservan su propia licencia
+(SIL OFL 1.1; ver THIRD_PARTY.md).
