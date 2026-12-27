@@ -13,12 +13,7 @@ Un data center, un aula y un almacén que recorres en realidad virtual para prac
 
 ## Elige tu entrada
 
-<!-- AVISO INSTALADOR: borrar este bloque al publicar el primer Release -->
-> [!IMPORTANT]
-> **El instalador está en pruebas y se publicará pronto en Releases. Mientras tanto, usa la entrada para desarrolladores.**
-<!-- FIN AVISO INSTALADOR -->
-
-| [**Jugar (instalador)**](https://github.com/IDraq153/redes-vr/releases) | [**Desarrolladores (abrir en Unity)**](#para-desarrolladores) |
+| [**Jugar (instalador)**](https://github.com/IDraq153/redes-vr/releases/latest) | [**Desarrolladores (abrir en Unity)**](#para-desarrolladores) |
 |:--:|:--:|
 | Descargas, instalas y juegas. Sin Unity. | Clonas el proyecto y lo abres en Unity. |
 
@@ -77,9 +72,11 @@ El disco cuenta la app, el laboratorio (Ubuntu y las imágenes de Docker) y marg
 
 ## Descargar e instalar
 
-Todo este apartado describe la **versión con instalador**, que todavía está en pruebas. No necesitará Unity ni saber usar Linux.
+Todo este apartado describe la **versión con instalador**. No necesita Unity ni saber usar Linux.
 
-1. Entra en [**Releases**](https://github.com/IDraq153/redes-vr/releases) y descarga `REDES-VR-1.0.0-instalador.exe`.
+**La versión instalada todavía no se ha probado con el visor ni en un Windows limpio.**
+
+1. Entra en [**Releases**](https://github.com/IDraq153/redes-vr/releases/latest) y descarga `REDES-VR-1.0.0-instalador.exe`.
 2. Ábrelo y sigue los pasos. Se instala solo para tu usuario, sin permiso de administrador. Como no está firmado, Windows puede avisarte: lee [el aviso de Windows](#el-aviso-de-windows-al-instalar).
 3. Al terminar, deja marcado **Preparar el laboratorio**. Se hace una sola vez, necesita internet y va explicando cada paso. Si falta WSL, Windows pedirá permiso de administrador y quizá reiniciar; al volver continúa solo.
 4. Abre **REDES-VR (teclado y mouse)** o **REDES-VR (visor)** desde el menú Inicio. El laboratorio se enciende solo y después se abre el juego.
@@ -96,7 +93,7 @@ El instalador, al preparar el laboratorio, comprueba Windows, virtualización, R
 Junto al reloj (quizá dentro de la flecha `^`) aparece el icono de REDES-VR: gris apagado, amarillo encendiendo, verde encendido, rojo error.
 Windows te avisa cuando enciende y cuando se apaga; el laboratorio corre en segundo plano, sin ventanas.
 **Para apagarlo:** clic derecho en el icono → **Apagar laboratorio** (o el acceso *Apagar laboratorio* del menú Inicio). Lo guardado con `write` se conserva.
-No arranca con Windows. El menú muestra la memoria que está usando Linux (WSL) en ese momento.
+El laboratorio no arranca con Windows (en el menú puedes elegir que el icono aparezca al iniciar sesión). El menú muestra la memoria que está usando Linux (WSL) en ese momento.
 
 ### El aviso de Windows al instalar
 
@@ -319,10 +316,6 @@ Pulsa **Play**.
 
 Para recrear los contenedores: `sudo bash instalar-dc.sh --redeploy`. Módulos del kernel: `sudo python3 ~/redes-vr/kernel_check.py`. Diagnóstico completo: `sudo bash probar-dc.sh` (recrea el laboratorio de fábrica).
 
-### Compilar la app de PC
-
-Con Play apagado: **REDES-VR → Compilar app de PC (Windows)**. Genera `BUILD/REDES-VR.exe` en la raíz del repositorio; el laboratorio hay que arrancarlo aparte, como en el paso 3. No subas binarios al repositorio.
-
 ### Problemas comunes al desarrollar
 
 | Síntoma | Solución |
@@ -339,6 +332,15 @@ Con Play apagado: **REDES-VR → Compilar app de PC (Windows)**. Genera `BUILD/R
 | Funciones de red que no responden en WSL | `sudo python3 ~/redes-vr/kernel_check.py` (módulos del kernel) |
 | Una configuración reaparece | estaba guardada: `write erase` y `reload` |
 | Diagnóstico general | `sudo bash probar-dc.sh` (recrea el laboratorio de fábrica) |
+
+### Compilar y publicar
+
+1. Instala Inno Setup 6: `winget install -e --id JRSoftware.InnoSetup`.
+2. Con Play apagado: **REDES-VR → Compilar app de PC (Windows)**. Revisa `REDES-VR/Logs/compilar.txt`.
+   Si ya compilaste y solo quieres rehacer los paquetes, usa **REDES-VR → Solo empaquetar (sin recompilar)**.
+3. En `BUILD/` quedan el instalador, el ZIP portátil y `SHA256SUMS.txt`. Adjúntalos a un Release `v1.0.0` (máximo 2 GB por archivo). Nunca subas binarios al repositorio.
+
+Fuentes que usa la preparación: la [lista oficial de distribuciones de WSL](https://github.com/microsoft/WSL/blob/master/distributions/DistributionInfo.json), Ubuntu (`releases.ubuntu.com`), [Docker](https://docs.docker.com/engine/install/ubuntu/), [Containerlab](https://github.com/srl-labs/containerlab/releases/tag/v0.83.0), Docker Hub, quay.io y Alpine.
 
 ## Aviso
 
