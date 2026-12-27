@@ -1,0 +1,4 @@
+nslookup: unrecognized option '-timeout=2'
+BusyBox v1.36.1 (2024-06-10 07:11:47 UTC) multi-call binary.
+
+Usage: nslookup HOST [DNS_SERVER]

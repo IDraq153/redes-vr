@@ -1,0 +1,39 @@
+table bridge redesvr_ps {
+	map ports {
+		type ifname : verdict
+		elements = { "eth1" : jump ps_eth1,
+			     "eth2" : jump ps_eth2 }
+	}
+
+	set ps_eth1 {
+		type ether_addr
+		size 1
+		flags dynamic
+		elements = { 02:00:00:00:10:01 }
+	}
+
+	set ps_eth2 {
+		type ether_addr
+		size 3
+		flags dynamic
+		elements = { 02:00:00:00:10:02, 02:00:00:00:10:12,
+			     02:00:00:00:10:22 }
+	}
+
+	chain pre {
+		type filter hook prerouting priority -200; policy accept;
+		iifname vmap @ports
+	}
+
+	chain ps_eth1 {
+		ether saddr @ps_eth1 return
+		add @ps_eth1 { ether saddr } return
+		counter packets 7 bytes 686 drop
+	}
+
+	chain ps_eth2 {
+		ether saddr @ps_eth2 return
+		add @ps_eth2 { ether saddr } return
+		counter packets 0 bytes 0 drop
+	}
+}

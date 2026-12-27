@@ -1,0 +1,46 @@
+# REDES-VR - Fase 6.1: laboratorio SEPARADO de prueba de VLANs.
+# No toca el laboratorio redes-vr. Contenedores: clab-vlan-lab-<nodo>.
+#
+#   pc-a1 (eth1) --- eth1 [sw-a] eth24 ===troncal 802.1Q=== eth24 [sw-b] eth1 --- pc-b1 (eth1)
+#   pc-a2 (eth1) --- eth2 [sw-a]
+#
+# Todas las PCs en la MISMA subred 192.168.1.0/24: si no hay ping, es por la
+# VLAN y no por el direccionamiento.
+name: vlan-lab
+
+topology:
+  nodes:
+    sw-a:
+      kind: linux
+      image: redes-vr/switch:1
+      binds:
+        - sw-vlan.sh:/sw-vlan.sh:ro
+      cmd: sh /sw-vlan.sh
+    sw-b:
+      kind: linux
+      image: redes-vr/switch:1
+      binds:
+        - sw-vlan.sh:/sw-vlan.sh:ro
+      cmd: sh /sw-vlan.sh
+
+    pc-a1:
+      kind: linux
+      image: alpine:3.20
+      cmd: tail -f /dev/null
+      exec: ["ip addr add 192.168.1.11/24 dev eth1"]
+    pc-a2:
+      kind: linux
+      image: alpine:3.20
+      cmd: tail -f /dev/null
+      exec: ["ip addr add 192.168.1.12/24 dev eth1"]
+    pc-b1:
+      kind: linux
+      image: alpine:3.20
+      cmd: tail -f /dev/null
+      exec: ["ip addr add 192.168.1.21/24 dev eth1"]
+
+  links:
+    - endpoints: ["sw-a:eth1", "pc-a1:eth1"]
+    - endpoints: ["sw-a:eth2", "pc-a2:eth1"]
+    - endpoints: ["sw-b:eth1", "pc-b1:eth1"]
+    - endpoints: ["sw-a:eth24", "sw-b:eth24"]   # troncal

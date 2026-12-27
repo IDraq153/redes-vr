@@ -1,0 +1,4 @@
+udhcpc: started, v1.36.1
+udhcpc: broadcasting discover
+udhcpc: broadcasting select for 192.168.10.100, server 192.168.10.1
+udhcpc: lease of 192.168.10.100 obtained from 192.168.10.1, lease time 86400

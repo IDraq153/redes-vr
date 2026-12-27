@@ -1,0 +1,2 @@
+[{"a": {"node": "sw1", "iface": "eth23"}, "b": {"node": "mls1", "iface": "eth23"}},
+ {"a": {"node": "sw1", "iface": "eth24"}, "b": {"node": "mls1", "iface": "eth24"}}]

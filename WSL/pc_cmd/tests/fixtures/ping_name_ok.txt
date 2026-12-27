@@ -1,0 +1,6 @@
+PING www.redes-vr.lab (192.168.20.10): 32 data bytes
+40 bytes from 192.168.20.10: seq=0 ttl=63 time=2.410 ms
+
+--- www.redes-vr.lab ping statistics ---
+1 packets transmitted, 1 packets received, 0% packet loss
+round-trip min/avg/max = 2.410/2.410/2.410 ms

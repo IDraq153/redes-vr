@@ -1,0 +1,14 @@
+# Router con ACL, NAT, DHCP y relay.
+#   ra1: docker build -f router/Dockerfile.v2 -t redes-vr/router:3 router/
+#   r1 : docker build -f router/Dockerfile.v2 --build-arg BASE=quay.io/frrouting/frr:containerlab-10.7.1 \
+#          -t redes-vr/frr-router:2 router/
+# Paquetes: nftables (ACL/NAT), conntrack-tools (show/clear ip nat translation), dnsmasq (DHCP y relay),
+# iputils-ping (opcional: el ping marca 'U' ante 'administratively prohibited'; el de BusyBox marca '.').
+ARG BASE=redes-vr/switch:1
+FROM ${BASE}
+
+# OSPF (FRR) y HSRP (keepalived = VRRP por debajo; arping anuncia la MAC virtual). Sobre la imagen
+# oficial de FRR no se instala el paquete frr (no pisar su versión).
+RUN apk add --no-cache dnsmasq nftables conntrack-tools iputils-ping iputils-arping socat keepalived \
+ && { command -v vtysh >/dev/null || apk add --no-cache frr; } \
+ && mkdir -p /etc/frr && touch /etc/frr/vtysh.conf

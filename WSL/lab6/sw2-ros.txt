@@ -1,0 +1,23 @@
+# Lab 6 (router-on-a-stick) - SW2: VLAN 10 = Fa0/1-2, VLAN 20 = Fa0/3-4, troncal Fa0/24 -> RA1 g0/0
+enable
+configure terminal
+vlan 10
+name ALUMNOS
+vlan 20
+name DOCENTES
+exit
+interface range fa0/1 - 2
+switchport mode access
+switchport access vlan 10
+interface range fa0/3 - 4
+switchport mode access
+switchport access vlan 20
+interface fa0/24
+description Troncal hacia RA1 g0/0
+switchport mode trunk
+switchport trunk allowed vlan 10,20
+end
+show vlan brief
+show interfaces trunk
+copy running-config startup-config
+

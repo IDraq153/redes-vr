@@ -1,0 +1,2 @@
+traceroute to 10.9.9.9 (10.9.9.9), 2 hops max, 46 byte packets
+ 2  *  *  *

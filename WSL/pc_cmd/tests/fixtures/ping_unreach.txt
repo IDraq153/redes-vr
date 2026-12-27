@@ -1,0 +1,2 @@
+PING 8.8.8.8 (8.8.8.8): 32 data bytes
+ping: sendto: Network unreachable

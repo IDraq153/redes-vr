@@ -1,0 +1,5 @@
+Server:    192.168.20.10
+Address 1: 192.168.20.10 servidor.redes-vr.lab
+
+Name:      www.redes-vr.lab
+Address 1: 192.168.20.10 www.redes-vr.lab

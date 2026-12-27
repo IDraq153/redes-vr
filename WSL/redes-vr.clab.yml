@@ -1,0 +1,142 @@
+# REDES-VR - laboratorio Containerlab (Fase 5.1 aula + 6.3 switches IOS/VLAN + 6.4 routers IOS
+#            + servicios S1: srv1 DHCP/DNS/Web y relay DHCP en RA1)
+# Copiar a ~/redes-vr/ en Ubuntu (hacer antes copia del archivo anterior).
+name: redes-vr
+
+topology:
+  nodes:
+    # --- Data center (piloto, sin cambios) ---
+    # Hito 6.3: SW1 es un switch L2 puro (Catalyst 2960 emulado por ios_sim),
+    # sin IP. R1 (10.0.0.2) queda aparte; bridge_api.py ignora la IP pedida para sw*.
+    sw1:
+      kind: linux
+      image: redes-vr/switch:1
+      binds:
+        - sw-vlan.sh:/sw-vlan.sh:ro
+        - ios_state:/ios_state:ro     # config que exporta ios_sim (~/redes-vr/ios_state)
+      cmd: sh /sw-vlan.sh sw1
+    # Hito 6.4: R1 usa la consola IOS emulada (ios_router); FRR queda para OSPF (Fase 7)
+    # y para depurar con vtysh. Sus puertos Gi0/0..Gi0/3 son bridges eth1..eth4.
+    r1:
+      kind: frr
+      image: redes-vr/frr-router:2      # FRR 10.7.1 + nftables/dnsmasq/socat (Dockerfile.v2)
+      daemons:
+        - ospfd
+
+    # --- Aula: switch SW2 (en el rack del aula) ---
+    # Hito 6.3: VLANs reales (br0 con vlan_filtering). Toda ethN que recibe un
+    # cable entra a br0 con la config de ios_sim (o VLAN 1). Consola = IOS.
+    sw2:
+      kind: linux
+      image: redes-vr/switch:1
+      binds:
+        - sw-vlan.sh:/sw-vlan.sh:ro
+        - ios_state:/ios_state:ro
+      cmd: sh /sw-vlan.sh sw2
+
+    # --- Aula: switch capa 3 MLS1 (Catalyst 3560-24, rack del aula) ---
+    # SVI, puertos enrutados, rutas, helper (dnsmasq) y EtherChannel. Construir ANTES del
+    # deploy: sudo docker build -t redes-vr/mls:2 mls-lab   (y en el host: modprobe bonding)
+    mls1:
+      kind: linux
+      image: redes-vr/mls:2
+      binds:
+        - sw-vlan.sh:/sw-vlan.sh:ro
+        - ios_state:/ios_state:ro
+      cmd: sh /sw-vlan.sh mls1
+
+    # --- Aula: router RA1 (rack del aula, debajo de SW2), hito 6.4 ---
+    # ISR 2911 emulado por ios_router (consola IOS en console_server.py). Gi0/0..Gi0/3
+    # = eth1..eth4, bridges persistentes que crean console_server/bridge_api; el
+    # cable llega como nicN. Imagen redes-vr/router:1 = redes-vr/switch:1 (alpine +
+    # iproute2) + dnsmasq: `ip helper-address` lanza dnsmasq --dhcp-relay (servicios S1).
+    ra1:
+      kind: linux
+      image: redes-vr/router:3
+      cmd: sh -c "while :; do sleep 3600; done"
+
+    # --- Router R2 (ISR 2911 emulado, como RA1): Gi0/0..Gi0/3 = P01..P04. OSPF/HSRP ---
+    r2:
+      kind: linux
+      image: redes-vr/router:3
+      cmd: sh -c "while :; do sleep 3600; done"
+
+    # --- Data center, Rack A2: servidor SRV1 (servicios S1: DHCP + DNS + Web) ---
+    # Red de servidores 192.168.30.0/24: srv1 = .10, gateway RA1 Gi0/1 = .1 (camino
+    # RA1/P02 -> PP21 = PPD21 -> SW1/P02; srv1/P01 -> SW1/P10, VLAN 1 de SW1).
+    # eth1 = bridge persistente con MAC fija 02:00:00:00:30:01 (patron pc-mac.sh);
+    # el cable llega como nic1 (lo crea bridge_api.py). Pools DHCP .100-.199 por VLAN.
+    # Logs: sudo docker exec clab-redes-vr-srv1 cat /tmp/srv.log /tmp/dnsmasq.log
+    srv1:
+      kind: linux
+      image: redes-vr/server:1
+      binds:
+        - srv1/srv-start.sh:/srv-start.sh:ro
+        - srv1/dnsmasq-lab.conf:/etc/dnsmasq-lab.conf:ro
+        - srv1/www:/srv/www:ro
+      env:
+        SRV_NTP: "1"
+        SRV_SYSLOG: "1"
+      cmd: sh /srv-start.sh 192.168.30.10/24 192.168.30.1 02:00:00:00:30:01
+
+    # --- Aula: laptops PC01..PC10 (IP a mano, sin IP automática) ---
+    pc1:  {kind: linux, image: alpine:3.20, binds: ["pc-mac.sh:/pc-mac.sh:ro"], cmd: sh /pc-mac.sh 1}
+    pc2:  {kind: linux, image: alpine:3.20, binds: ["pc-mac.sh:/pc-mac.sh:ro"], cmd: sh /pc-mac.sh 2}
+    pc3:  {kind: linux, image: alpine:3.20, binds: ["pc-mac.sh:/pc-mac.sh:ro"], cmd: sh /pc-mac.sh 3}
+    pc4:  {kind: linux, image: alpine:3.20, binds: ["pc-mac.sh:/pc-mac.sh:ro"], cmd: sh /pc-mac.sh 4}
+    pc5:  {kind: linux, image: alpine:3.20, binds: ["pc-mac.sh:/pc-mac.sh:ro"], cmd: sh /pc-mac.sh 5}
+    pc6:  {kind: linux, image: alpine:3.20, binds: ["pc-mac.sh:/pc-mac.sh:ro"], cmd: sh /pc-mac.sh 6}
+    pc7:  {kind: linux, image: alpine:3.20, binds: ["pc-mac.sh:/pc-mac.sh:ro"], cmd: sh /pc-mac.sh 7}
+    pc8:  {kind: linux, image: alpine:3.20, binds: ["pc-mac.sh:/pc-mac.sh:ro"], cmd: sh /pc-mac.sh 8}
+    pc9:  {kind: linux, image: alpine:3.20, binds: ["pc-mac.sh:/pc-mac.sh:ro"], cmd: sh /pc-mac.sh 9}
+    pc10: {kind: linux, image: alpine:3.20, binds: ["pc-mac.sh:/pc-mac.sh:ro"], cmd: sh /pc-mac.sh 10}
+
+    # --- Almacén: equipos de reserva, de fábrica (sin configuración) y APAGADOS ---
+    # Se encienden con POST /devices/{nodo}/power (ver energia.py).
+    sw3:
+      kind: linux
+      restart-policy: "no"       # Docker no lo enciende solo
+      image: redes-vr/switch:1
+      binds:
+        - sw-vlan.sh:/sw-vlan.sh:ro
+        - ios_state:/ios_state:ro
+      cmd: sh /sw-vlan.sh sw3
+    sw4:
+      kind: linux
+      restart-policy: "no"       # Docker no lo enciende solo
+      image: redes-vr/switch:1
+      binds:
+        - sw-vlan.sh:/sw-vlan.sh:ro
+        - ios_state:/ios_state:ro
+      cmd: sh /sw-vlan.sh sw4
+    mls2:
+      kind: linux
+      restart-policy: "no"       # Docker no lo enciende solo
+      image: redes-vr/mls:2
+      binds:
+        - sw-vlan.sh:/sw-vlan.sh:ro
+        - ios_state:/ios_state:ro
+      cmd: sh /sw-vlan.sh mls2
+    r3:
+      kind: linux
+      restart-policy: "no"       # Docker no lo enciende solo
+      image: redes-vr/router:3
+      cmd: sh -c "while :; do sleep 3600; done"
+    r4:
+      kind: linux
+      restart-policy: "no"       # Docker no lo enciende solo
+      image: redes-vr/router:3
+      cmd: sh -c "while :; do sleep 3600; done"
+    # srv2: imagen de srv1, SIN IP ni servicios. En su consola: 'servidor' (ayuda).
+    srv2:
+      kind: linux
+      restart-policy: "no"       # Docker no lo enciende solo
+      image: redes-vr/server:1
+      binds:
+        - srv2/srv2-start.sh:/srv2-start.sh:ro
+        - srv2/servidor.sh:/usr/local/bin/servidor:ro
+        - srv2/www:/srv/www:ro
+      cmd: sh /srv2-start.sh 02:00:00:00:30:02
+
+  # Sin enlaces: los crea bridge_api.py cuando se conectan cables en VR.
+  links: []
