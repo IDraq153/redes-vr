@@ -34,7 +34,7 @@ El visor solo no basta: REDES-VR se ejecuta en un PC con Windows. **No hay APK**
 | Procesador | Intel Core i5-8400 o AMD Ryzen 5 3600 | Intel Core i5-12400 o AMD Ryzen 5 5600 |
 | RAM | 8 GB | 16 GB |
 | Gráfica | GeForce GTX 1050 (2 GB) o Radeon RX 560 (4 GB) | GeForce GTX 1660 (6 GB) o Radeon RX 6600 (8 GB) |
-| DirectX | 11 | 12 (el juego usa DirectX 11) |
+| DirectX | 11 | 12 |
 | Disco libre | 12 GB | 20 GB en SSD |
 | Virtualización | Intel VT-x o AMD-V / SVM activada en el BIOS/UEFI | igual |
 | Internet | para descargar, preparar el laboratorio y actualizar | conexión de banda ancha (25 Mbps o más) |
@@ -71,7 +71,7 @@ El disco cuenta la app, el laboratorio (Ubuntu y las imágenes de Docker) y marg
 ### De dónde salen estos datos
 
 - **Oficial:** [requisitos de PC, gráficas y cable de Meta](https://www.meta.com/help/quest/140991407990979/) (su mínimo es i5-4590 o Ryzen 5 1500X, 8 GB y Windows 10), [conexión por Link y Air Link](https://www.meta.com/help/quest/509273027107091/), [ajustes de Wi-Fi para Air Link](https://www.meta.com/help/quest/2094726341404944/), procesadores admitidos por Windows 11 [Intel](https://learn.microsoft.com/en-us/windows-hardware/design/minimum/supported/windows-11-25h2-supported-intel-processors) y [AMD](https://learn.microsoft.com/en-us/windows-hardware/design/minimum/supported/windows-11-25h2-supported-amd-processors), [requisitos de Unity 6](https://docs.unity.com/en-us/engine/6000.6/manual/get-started/install-and-upgrade/getting-started-installing-unity/system-requirements) y [WSL](https://learn.microsoft.com/en-us/windows/wsl/install).
-- **Estimación nuestra:** los modelos de ejemplo del modo teclado, la RAM, el disco, la velocidad de internet, el espacio de juego y todo lo que endurece el mínimo de Meta (se pide Windows 11 y se suma el laboratorio). No se ha probado en equipos con esos mínimos ni se han medido los FPS en el visor.
+- **Estimación nuestra:** los modelos de ejemplo de procesador y gráfica del modo teclado, los procesadores recomendados con visor (i7-10700 y Ryzen 7 5700X), el router Wi-Fi 6, la RAM, el disco, la velocidad de internet, el espacio de juego y todo lo que endurece el mínimo de Meta (se pide Windows 11 y se suma el laboratorio). No se ha probado en equipos con esos mínimos ni se han medido los FPS en el visor.
 - **Medido:** el laboratorio usa unos 700 MB de memoria con 17 nodos (WSL limitado a 6 GB); encender el proyector suma unos 1,2 GB.
 - **Equipo de desarrollo (dato, no requisito):** Ryzen 7 5700G, GeForce RTX 5060 y 16 GB de RAM.
 
