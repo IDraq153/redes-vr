@@ -202,7 +202,18 @@ public static class CompilarPC
         bool limpio = SinRutasPersonales(paquete, root, informe) && recortado;
         bool empaquetado = Empaquetar(Path.Combine(root, "instalador", "crear-instalador.ps1"), paquete, informe);
         if (!limpio) informe.AppendLine("NO PUBLIQUES estos archivos hasta revisar lo de arriba.");
-        return empaquetado && limpio;
+        return empaquetado && SumasLimpias(paquete, informe) && limpio;
+    }
+
+    // SHA256SUMS.txt se publica tal cual: solo lineas "hash  nombre", sin rutas ni mensajes.
+    static bool SumasLimpias(string paquete, StringBuilder informe)
+    {
+        string f = Path.Combine(Path.GetDirectoryName(paquete), "SHA256SUMS.txt");
+        var forma = new System.Text.RegularExpressions.Regex(@"^[0-9a-f]{64}  [^\\/:]+$");
+        var lineas = File.Exists(f) ? File.ReadAllLines(f) : new string[0];
+        if (lineas.Length > 0 && lineas.All(l => forma.IsMatch(l))) return true;
+        informe.AppendLine("FALLO: SHA256SUMS.txt falta o tiene lineas que no son 'hash  nombre'. No lo publiques.");
+        return false;
     }
 
     // Quedan guardados en ProjectSettings.
