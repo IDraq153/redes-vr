@@ -1,0 +1,36 @@
+﻿REDES-VR 1.0.0 - requisitos
+El visor solo no basta: se necesita un PC con Windows. No hay APK.
+
+PC CON TECLADO Y MOUSE
+- Sistema: mínimo Windows 11 de 64 bits (21H2); recomendado Windows 11 al día.
+- Procesador: mínimo i5-8400 o Ryzen 5 3600; recomendado i5-12400 o Ryzen 5 5600.
+- RAM: mínimo 8 GB; recomendado 16 GB.
+- Gráfica: mínimo GTX 1050 (2 GB) o RX 560 (4 GB); recomendado GTX 1660 o RX 6600.
+- DirectX: mínimo 11; recomendado 12.
+- Disco libre: mínimo 12 GB; recomendado 20 GB en SSD.
+
+PC CON VISOR (Meta Horizon Link)
+- Sistema: mínimo Windows 11 de 64 bits (21H2); recomendado Windows 11 al día.
+- Procesador: mínimo i5-8400 o Ryzen 5 3600; recomendado i7-10700 o Ryzen 7 5700X (estimación).
+- RAM: mínimo 12 GB; recomendado 16 GB.
+- Gráfica NVIDIA: mínimo GTX 1060 de 6 GB o GTX 1660; recomendado RTX 2060 o superior.
+- Gráfica AMD: mínimo RX 580 de 8 GB; recomendado RX 6600 XT o superior.
+- DirectX: mínimo 11; recomendado 12.
+- Disco libre: mínimo 15 GB; recomendado 25 GB en SSD.
+- USB: mínimo un puerto USB 3; recomendado USB-C 3.2.
+
+Meta NO admite: Intel Arc, GTX 1050 Ti, GTX 1060 de 3 GB, GTX 1060M, GTX 1650, RTX 2050, Titan Z, AMD R200/R300, RX 560 ni gráficas de estación de trabajo. Las integradas no figuran en su lista. Lista oficial (puede cambiar):
+https://www.meta.com/help/quest/140991407990979/
+
+VISOR
+- Modelo: Meta Quest 3S. Quest 3, 2 y Pro deberían funcionar (sin probar).
+- Software: visor y app Meta Horizon Link del PC actualizados.
+- Con cable: USB-C 3.2 de 5 Gbps o más.
+- Sin cable (Air Link): Wi-Fi de 5 GHz, mejor con el PC conectado al router por cable de red. Router Wi-Fi 6 recomendado (estimación).
+- Mandos. Espacio recomendado: 2 x 2 m.
+
+SIEMPRE
+- Virtualización activada en el BIOS/UEFI (Intel VT-x o AMD-V / SVM).
+- Internet para descargar, preparar el laboratorio y actualizar.
+
+Los requisitos de Meta, Windows 11 y WSL son oficiales; los modelos de ejemplo, la RAM, el disco y lo añadido al mínimo de Meta son estimaciones. No se ha probado en equipos con esos mínimos. Detalle y fuentes en el README.

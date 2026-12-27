@@ -127,7 +127,10 @@ public class PizarraAula : MonoBehaviour
     }
 
     // ------------------------------------------------------------------ guardar
-    public string CarpetaEvidencia => Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", carpetaEvidencia));
+    // En la app instalada no se escribe junto al programa, sino en los datos del usuario.
+    public string CarpetaEvidencia => Path.GetFullPath(Application.isEditor
+        ? Path.Combine(Application.dataPath, "..", "..", carpetaEvidencia)
+        : Path.Combine(Application.persistentDataPath, carpetaEvidencia));
 
     /// <summary>Guarda la RT completa (las dos pizarras, sobre blanco) como PNG. Devuelve la ruta o null.</summary>
     public async Awaitable<string> GuardarPngAsync()

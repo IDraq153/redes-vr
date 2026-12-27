@@ -38,6 +38,8 @@ public class ModoPCHud
         "Campo de texto del atril: Esc o clic fuera para salir\n" +
         "Esc   liberar el cursor\n" +
         "F9 (dos veces)   reiniciar todo\n" +
+        "F10 (dos veces) o Alt+F4   cerrar el juego\n" +
+        "Apagar el laboratorio: icono de REDES-VR junto al reloj > Apagar laboratorio\n" +
         "F1   mostrar u ocultar esta ayuda";
 
     readonly RectTransform mira;
@@ -78,9 +80,9 @@ public class ModoPCHud
         recuadro.SetActive(false);
         placa.gameObject.SetActive(false);
 
-        var fondo = Caja(go.transform, "Ayuda", new Vector2(960f, 980f), Vector2.zero, new Color(0.05f, 0.07f, 0.1f, 0.92f));
+        var fondo = Caja(go.transform, "Ayuda", new Vector2(960f, 1060f), Vector2.zero, new Color(0.05f, 0.07f, 0.1f, 0.92f));
         ayuda = fondo.gameObject;
-        var t = Letras(ayuda.transform, "Lista", new Vector2(900f, 940f), Vector2.zero, 26f, TextAlignmentOptions.TopLeft);
+        var t = Letras(ayuda.transform, "Lista", new Vector2(900f, 1030f), Vector2.zero, 25f, TextAlignmentOptions.TopLeft);
         t.text = Ayuda;
         ayuda.SetActive(false);
 

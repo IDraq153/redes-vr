@@ -1,7 +1,7 @@
 // =============================================================================
 // ModoPCArranque.cs  -  REDES-VR (modo de escritorio)
 // Decide si se juega con teclado y raton. Editor: menu REDES-VR > Modo PC > ON/OFF (EditorPrefs).
-// App compilada: argumento -pc.
+// App compilada: argumento -pc (teclado y raton) o -vr; sin visor detectado entra solo en Modo PC.
 // Con el modo ON: no se inicializa OpenXR, no aparece el XR Interaction Simulator y se crea el
 // controlador de escritorio. Todo en memoria: no se guarda ningun asset ni la escena.
 // Con el modo OFF esta clase no hace nada.
@@ -19,6 +19,9 @@ public static class ModoPCArranque
 #endif
 
     public static bool Activo { get; private set; }
+
+    /// <summary>App compilada sin -pc en la que no arranco ningun visor.</summary>
+    public static bool PorFaltaDeVisor { get; private set; }
 
 #if UNITY_EDITOR
     static bool restaurarXR;
@@ -43,6 +46,7 @@ public static class ModoPCArranque
     static void Preparar()
     {
         Activo = Pedido();
+        PorFaltaDeVisor = false;
         restaurarSimulador = false;
 #if UNITY_EDITOR
         restaurarXR = false;
@@ -61,6 +65,17 @@ public static class ModoPCArranque
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     static void AntesDeLaEscena()
     {
+#if !UNITY_EDITOR
+        // XR Management ya intento arrancar OpenXR: sin cargador activo no hay visor.
+        var ajustes = XRGeneralSettings.Instance;
+        if (!Activo && (ajustes == null || ajustes.Manager == null || ajustes.Manager.activeLoader == null))
+        {
+            Activo = true;
+            PorFaltaDeVisor = true;
+            Application.quitting -= Restaurar;
+            Application.quitting += Restaurar;
+        }
+#endif
         if (!Activo) return;
         // Si OpenXR ya se habia inicializado (app compilada o respaldo en el editor), se apaga.
         var xr = XRGeneralSettings.Instance;
