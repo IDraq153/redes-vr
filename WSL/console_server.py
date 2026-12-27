@@ -1132,6 +1132,8 @@ async def handle_ctrl(reader, writer):
                 writer.write(b"ok\n")
             elif not m:
                 writer.write(b"ERR uso: link swN|mlsN|rN|raN ethM up|down\n")
+                await writer.drain()
+                break                      # no era un aviso (p. ej. HTTP de un navegador): se corta
             else:
                 node, dev, state = m.groups()
                 if energia.encendido(node):

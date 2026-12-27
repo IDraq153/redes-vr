@@ -80,7 +80,7 @@ from pc_cmd import DockerExecExecutor as PCDockerExec, PCSession   # noqa: E402
 
 LAB_NAME = "redes-vr"
 LAB_FILE = Path(__file__).resolve().parent / "redes-vr.clab.yml"
-HOST, PORT = "0.0.0.0", 5000
+HOST, PORT = os.environ.get("BRIDGE_HOST", "127.0.0.1"), 5000   # solo este equipo (WSL reenvia a Windows)
 CMD_TIMEOUT = 20          # segundos por comando
 DEPLOY_TIMEOUT = 180      # deploy/destroy tardan más
 
@@ -1261,6 +1261,8 @@ class Handler(BaseHTTPRequestHandler):
         try:
             path, _, query = self.path.partition("?")
             parts = [p for p in path.split("/") if p]
+            if method != "GET" and self.headers.get("Origin") is not None:
+                raise ApiError(403, "no se admiten cambios desde una página web")
             if parts[:1] == ["reset"]:
                 self._solo_local()
             body = self._read_json() if method == "POST" else {}
