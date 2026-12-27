@@ -1,0 +1,522 @@
+// =============================================================================
+// CableTubular.cs  -  REDES-VR (Pulido P1: cables con caida real)
+// Reemplaza el dibujo de CableLineRenderer (linea) por un TUBO de malla generada
+// (6-12 lados) con simulacion Verlet de longitud fija (~20 segmentos).
+//
+// Va en el mismo GameObject que CableLineRenderer + LineRenderer ("Cable_xxx").
+// CableConnector / PortSocket NO se tocan: solo se leen anchorA/anchorB de CableLineRenderer.
+//
+// Coste:
+//  - En REPOSO no hay Update/LateUpdate: un bucle async (Awaitable) solo comprueba cada
+//    'sondeoSegundos' si algun extremo se movio (2 comparaciones) y se despierta al instante
+//    cuando una mano agarra/suelta un conector (eventos de XRGrabInteractable).
+//  - ACTIVO (mientras un conector esta en la mano o se mueve, y 'reposoSegundos' despues):
+//    Verlet + 'iteraciones' pasadas de restriccion + colision por esfera en cada punto
+//    (OverlapSphere + ComputePenetration contra colliders estaticos, 2 veces por frame) + barrido continuo.
+//  - Un material compartido para todos los cables (URP Lit, instancing ON, SRP Batcher):
+//    el color sale de una textura de 4x1 px elegida por UV (azul red, naranja patch cord,
+//    celeste consola). 1 draw call por cable, mismo SetPass para todos.
+//  - Malla dinamica sin asignaciones por frame. Sin sombras proyectadas; light probes.
+//  - Cables mas largos que 'largoMaxSimulado' (consola de ~10 m con rollo/piso): "modo ruta",
+//    el tubo sigue el recorrido calculado por CableLineRenderer (rollo, piso, puntos de paso),
+//    tambien solo mientras se mueve.
+//
+// Auto-instalacion: al cargar la escena se agrega a todo CableLineRenderer que no lo tenga
+// (cubre "Montar aula" sin repetir el menu). Desactivar con CableTubular.autoInstalar = false.
+// Al desactivar el componente vuelve la linea original.
+// =============================================================================
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.XR.Interaction.Toolkit;
+using UnityEngine.XR.Interaction.Toolkit.Interactables;
+using UnityEngine.XR.Interaction.Toolkit.Interactors;
+
+[DisallowMultipleComponent]
+[RequireComponent(typeof(CableLineRenderer))]
+public class CableTubular : MonoBehaviour
+{
+    public enum TipoCable { Auto, Red, PatchCord, Consola }
+
+    [Header("Tipo y color")]
+    [Tooltip("Auto: consola si el conector es de consola; patch cord si la bota es naranja o el id tiene _RK; si no, red.")]
+    public TipoCable tipo = TipoCable.Auto;
+    [Tooltip("Material compartido (Assets/Models/Materials/Cable_Tubular.mat). Vacio = se crea uno en ejecucion.")]
+    public Material material;
+
+    [Header("Malla")]
+    [Range(6, 12)] public int lados = 8;
+    [Tooltip("Radio del tubo (m). 0,003 = cable de 6 mm.")]
+    public float radio = 0.003f;
+    [Tooltip("Subdivisiones Catmull-Rom por segmento (solo visual).")]
+    [Range(1, 4)] public int suavizado = 2;
+
+    [Header("Simulacion Verlet")]
+    [Range(8, 40)] public int segmentos = 24;
+    [Range(4, 40)] public int iteraciones = 14;
+    [Range(0f, 0.3f)] public float amortiguacion = 0.05f;
+    [Tooltip("Fraccion de velocidad horizontal que se pierde al tocar mesa/piso.")]
+    [Range(0f, 1f)] public float rozamiento = 0.6f;
+    [Tooltip("Cables mas largos (m) usan el recorrido de CableLineRenderer en vez de Verlet.")]
+    public float largoMaxSimulado = 3f;
+    [Tooltip("Segundos sin mano ni movimiento antes de dormir.")]
+    public float reposoSegundos = 1.0f;
+    [Tooltip("En reposo, cada cuanto se mira si un extremo se movio (s).")]
+    public float sondeoSegundos = 0.25f;
+    [Tooltip("Capas contra las que choca el cable (raycast hacia abajo). Se ignoran Rigidbodies y triggers.")]
+    public LayerMask capasColision = ~0;
+    [Tooltip("Radio de colision de cada punto (m); algo mayor que el tubo para que no corte esquinas.")]
+    public float radioColision = 0.006f;
+
+    /// <summary>Si es true, al cargar una escena se agrega a todo CableLineRenderer que no lo tenga.</summary>
+    public static bool autoInstalar = true;
+    /// <summary>Cables simulando en este momento (diagnostico).</summary>
+    public static int Activos { get; private set; }
+    public bool Simulando { get; private set; }
+
+    // Colores (textura 4x1: azul, naranja, celeste, gris)
+    public static readonly Color ColorRed = new Color(0.10f, 0.32f, 0.88f);
+    public static readonly Color ColorPatch = new Color(1.00f, 0.47f, 0.05f);
+    public static readonly Color ColorConsola = new Color(0.00f, 0.72f, 0.92f);
+    public static float UDe(TipoCable t) => t == TipoCable.PatchCord ? 0.375f : t == TipoCable.Consola ? 0.625f : 0.125f;
+
+    CableLineRenderer clr;
+    LineRenderer lr;
+    XRGrabInteractable grabA, grabB;
+    Transform tubo;
+    Mesh mesh;
+    MeshRenderer mr;
+
+    Vector3[] p, prev;                 // particulas Verlet
+    int n;                             // segmentos + 1
+    float restLen;
+    bool modoRuta;
+    float u;                           // columna de color en la textura
+    readonly List<Vector3> ruta = new List<Vector3>(160);
+    readonly List<Vector3> spine = new List<Vector3>(256);
+    Vector3[] verts, norms; Vector2[] uvs; int[] tris;
+    int anillosMalla = -1;
+    Vector3 lastA, lastB;
+    bool despertar;
+    CancellationTokenSource cts, esperaCts;
+
+    static Material sharedRuntime;
+    static readonly Collider[] cols = new Collider[12];
+    static SphereCollider sonda;          // esfera de consulta compartida (ComputePenetration), lejos de la escena
+
+    // ------------------------------------------------------------------ ciclo de vida
+    void Awake()
+    {
+        clr = GetComponent<CableLineRenderer>();
+        lr = GetComponent<LineRenderer>();
+    }
+
+    void OnEnable()
+    {
+        if (clr == null || clr.anchorA == null || clr.anchorB == null) return;
+        CrearTubo();
+        clr.enabled = false;
+        if (lr != null) lr.enabled = false;
+        tubo.gameObject.SetActive(true);
+
+        grabA = clr.anchorA.GetComponentInParent<XRGrabInteractable>();
+        grabB = clr.anchorB.GetComponentInParent<XRGrabInteractable>();
+        Suscribir(grabA, true);
+        Suscribir(grabB, true);
+
+        cts = new CancellationTokenSource();
+        _ = Bucle(cts.Token);
+    }
+
+    void OnDisable()
+    {
+        cts?.Cancel(); cts?.Dispose(); cts = null;
+        Suscribir(grabA, false);
+        Suscribir(grabB, false);
+        if (tubo != null) tubo.gameObject.SetActive(false);
+        if (clr != null) clr.enabled = true;          // vuelve la linea original
+        if (lr != null) lr.enabled = true;
+    }
+
+    void OnDestroy()
+    {
+        if (mesh != null) Destroy(mesh);
+        if (tubo != null) Destroy(tubo.gameObject);
+    }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    static void AutoInstalar()
+    {
+        if (!autoInstalar) return;
+        int k = 0;
+        foreach (var c in FindObjectsByType<CableLineRenderer>(FindObjectsInactive.Include))
+            if (c.GetComponent<CableTubular>() == null) { c.gameObject.AddComponent<CableTubular>(); k++; }
+        if (k > 0) Debug.Log($"[CableTubular] auto-instalado en {k} cable(s) (usa REDES-VR > Pulido > Cables > 1 para dejarlo en la escena).");
+    }
+
+    // ------------------------------------------------------------------ tipo / material
+    /// <summary>Tipo efectivo (resuelve Auto). Sirve tambien en el Editor.</summary>
+    public TipoCable TipoEfectivo()
+    {
+        if (tipo != TipoCable.Auto) return tipo;
+        var c = clr != null ? clr : GetComponent<CableLineRenderer>();
+        var cc = c != null && c.anchorA != null ? c.anchorA.GetComponentInParent<CableConnector>() : null;
+        if ((cc != null && cc.IsConsole) || name.IndexOf("Consol", StringComparison.OrdinalIgnoreCase) >= 0) return TipoCable.Consola;
+        if (cc != null)
+        {
+            if (cc.cableId != null && cc.cableId.IndexOf("_RK", StringComparison.OrdinalIgnoreCase) >= 0) return TipoCable.PatchCord;
+            foreach (var r in cc.GetComponentsInChildren<Renderer>(true))
+                if (r.sharedMaterial != null && r.sharedMaterial.name.IndexOf("Naranja", StringComparison.OrdinalIgnoreCase) >= 0)
+                    return TipoCable.PatchCord;
+        }
+        return TipoCable.Red;
+    }
+
+    public static Texture2D CrearTexturaColores()
+    {
+        var t = new Texture2D(4, 1, TextureFormat.RGBA32, false, false)
+        { name = "Cable_Tubular_Colores", filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
+        t.SetPixels(new[] { ColorRed, ColorPatch, ColorConsola, new Color(0.5f, 0.5f, 0.5f) });
+        t.Apply(false, false);
+        return t;
+    }
+
+    static Material MaterialRuntime()
+    {
+        if (sharedRuntime != null) return sharedRuntime;
+        var sh = Shader.Find("Universal Render Pipeline/Lit");
+        sharedRuntime = new Material(sh) { name = "Cable_Tubular (runtime)", enableInstancing = true };
+        sharedRuntime.SetTexture("_BaseMap", CrearTexturaColores());
+        sharedRuntime.SetColor("_BaseColor", Color.white);
+        sharedRuntime.SetFloat("_Metallic", 0f);
+        sharedRuntime.SetFloat("_Smoothness", 0.35f);
+        return sharedRuntime;
+    }
+
+    void CrearTubo()
+    {
+        if (tubo != null) return;
+        var go = new GameObject("Tubo") { hideFlags = HideFlags.DontSave };
+        tubo = go.transform;
+        tubo.SetParent(transform, false);
+        mesh = new Mesh { name = "Tubo_" + name };
+        mesh.MarkDynamic();
+        go.AddComponent<MeshFilter>().sharedMesh = mesh;
+        mr = go.AddComponent<MeshRenderer>();
+        mr.sharedMaterial = material != null ? material : MaterialRuntime();
+        mr.shadowCastingMode = ShadowCastingMode.Off;
+        mr.receiveShadows = true;
+        mr.lightProbeUsage = LightProbeUsage.BlendProbes;
+        mr.reflectionProbeUsage = ReflectionProbeUsage.BlendProbes;
+        mr.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion;
+        u = UDe(TipoEfectivo());
+    }
+
+    // ------------------------------------------------------------------ eventos
+    void Suscribir(XRGrabInteractable g, bool on)
+    {
+        if (g == null) return;
+        if (on) { g.selectEntered.AddListener(OnSelect); g.selectExited.AddListener(OnDeselect); }
+        else { g.selectEntered.RemoveListener(OnSelect); g.selectExited.RemoveListener(OnDeselect); }
+    }
+    void OnSelect(SelectEnterEventArgs a) => Despertar();
+    void OnDeselect(SelectExitEventArgs a) => Despertar();
+
+    void Despertar()
+    {
+        despertar = true;
+        esperaCts?.Cancel();               // corta la espera de sondeo: reacciona en el mismo frame
+    }
+
+    static bool EnMano(XRGrabInteractable g)
+    {
+        if (g == null || !g.isSelected) return false;
+        foreach (var i in g.interactorsSelecting) if (!(i is XRSocketInteractor)) return true;
+        return false;
+    }
+
+    bool SeMovieron(float umbral)
+    {
+        float u2 = umbral * umbral;
+        return (clr.anchorA.position - lastA).sqrMagnitude > u2 || (clr.anchorB.position - lastB).sqrMagnitude > u2;
+    }
+    void GuardarExtremos() { lastA = clr.anchorA.position; lastB = clr.anchorB.position; }
+
+    // ------------------------------------------------------------------ bucle async
+    async Awaitable Bucle(CancellationToken ct)
+    {
+        try
+        {
+            Inicializar();
+            ConstruirMalla();
+            GuardarExtremos();
+            await Awaitable.WaitForSecondsAsync(UnityEngine.Random.value * sondeoSegundos, ct);   // reparte el sondeo
+            while (true)
+            {
+                if (!despertar && !SeMovieron(0.001f)) { await EsperarSondeo(ct); continue; }
+                despertar = false;
+                await Activo(ct);
+            }
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    async Awaitable EsperarSondeo(CancellationToken ct)
+    {
+        esperaCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        try { await Awaitable.WaitForSecondsAsync(sondeoSegundos, esperaCts.Token); }
+        catch (OperationCanceledException) { if (ct.IsCancellationRequested) throw; }
+        finally { esperaCts.Dispose(); esperaCts = null; }
+    }
+
+    async Awaitable Activo(CancellationToken ct)
+    {
+        Simulando = true; Activos++;
+        try
+        {
+            float quieto = 0f;
+            while (true)
+            {
+                await Awaitable.NextFrameAsync(ct);
+                bool mano = EnMano(grabA) || EnMano(grabB);
+                bool mov = SeMovieron(0.0005f);
+                GuardarExtremos();
+
+                float energia = 0f;
+                if (modoRuta) { if (mov || mano) { clr.BuildPath(ruta); ConstruirMalla(); } }
+                else { energia = Paso(Mathf.Min(Time.deltaTime, 1f / 45f)); ConstruirMalla(); }
+
+                if (mano || mov || despertar) { quieto = 0f; despertar = false; }
+                else quieto += Time.deltaTime;
+                bool asentado = modoRuta || energia < 2.5e-7f * n;      // ~0,5 mm/frame por punto
+                if (!mano && quieto >= reposoSegundos && asentado) break;
+                if (!mano && quieto >= reposoSegundos * 4f) break;      // limite duro
+            }
+        }
+        finally { Simulando = false; Activos--; }
+    }
+
+    // ------------------------------------------------------------------ simulacion
+    void Inicializar()
+    {
+        modoRuta = clr.cableLength > largoMaxSimulado;
+        clr.BuildPath(ruta);
+        if (modoRuta) return;
+
+        n = Mathf.Max(2, segmentos + 1);
+        restLen = clr.cableLength / (n - 1);
+        p = new Vector3[n];
+        prev = new Vector3[n];
+        Remuestrear(ruta, p);
+        Array.Copy(p, prev, n);
+    }
+
+    // Reparte n puntos a distancias iguales sobre la polilinea.
+    static void Remuestrear(List<Vector3> src, Vector3[] dst)
+    {
+        int m = src.Count;
+        if (m == 0) return;
+        if (m == 1) { for (int i = 0; i < dst.Length; i++) dst[i] = src[0]; return; }
+        float total = 0f;
+        for (int i = 1; i < m; i++) total += Vector3.Distance(src[i - 1], src[i]);
+        int k = 1; float acum = 0f, seg = Vector3.Distance(src[0], src[1]);
+        for (int i = 0; i < dst.Length; i++)
+        {
+            float objetivo = total * i / (dst.Length - 1);
+            while (k < m - 1 && acum + seg < objetivo) { acum += seg; k++; seg = Vector3.Distance(src[k - 1], src[k]); }
+            float t = seg > 1e-6f ? Mathf.Clamp01((objetivo - acum) / seg) : 0f;
+            dst[i] = Vector3.Lerp(src[k - 1], src[k], t);
+        }
+    }
+
+    float Paso(float dt)
+    {
+        Vector3 g = Physics.gravity * (dt * dt);
+        float keep = 1f - amortiguacion;
+        Vector3 a = clr.anchorA.position, b = clr.anchorB.position;
+        for (int i = 1; i < n - 1; i++)
+        {
+            Vector3 v = (p[i] - prev[i]) * keep;
+            prev[i] = p[i];
+            p[i] += v + g;
+        }
+        p[0] = prev[0] = a;
+        p[n - 1] = prev[n - 1] = b;
+
+        for (int it = 0; it < iteraciones; it++)
+        {
+            if ((it & 1) == 0) for (int j = 0; j < n - 1; j++) Restringir(j);
+            else for (int j = n - 2; j >= 0; j--) Restringir(j);
+            if (it == iteraciones / 2) Colisionar(false);      // a mitad: las restricciones no lo devuelven dentro
+        }
+        Colisionar(true);
+
+        float e = 0f;
+        for (int i = 1; i < n - 1; i++) e += (p[i] - prev[i]).sqrMagnitude;
+        return e;
+    }
+
+    void Restringir(int j)
+    {
+        Vector3 d = p[j + 1] - p[j];
+        float len = d.magnitude;
+        if (len < 1e-6f) return;
+        Vector3 corr = d * ((len - restLen) / len);
+        bool fijoA = j == 0, fijoB = j + 1 == n - 1;
+        if (fijoA && fijoB) return;
+        if (fijoA) p[j + 1] -= corr;
+        else if (fijoB) p[j] += corr;
+        else { p[j] += corr * 0.5f; p[j + 1] -= corr * 0.5f; }
+    }
+
+    // Colision (v2): cada punto es una esfera de 'radioColision' que se empuja fuera de cualquier collider
+    // estatico en CUALQUIER direccion (mesa, bordes, laptops, paredes, racks) con ComputePenetration,
+    // mas un barrido prev->actual para que no atraviese objetos delgados si se mueve rapido.
+    // Se ignoran Rigidbodies (conectores, plumones), triggers (puertos) y el CharacterController del jugador.
+    void Colisionar(bool friccion)
+    {
+        if (sonda == null)
+        {
+            var go = new GameObject("CableTubular_Sonda") { hideFlags = HideFlags.HideAndDontSave };
+            go.transform.position = new Vector3(0f, -1000f, 0f);
+            sonda = go.AddComponent<SphereCollider>();
+        }
+        sonda.radius = radioColision;
+        float piso = clr.useFloor ? clr.floorY + radioColision : float.NegativeInfinity;
+
+        for (int i = 1; i < n - 1; i++)
+        {
+            Vector3 q = p[i];
+            bool toca = false;
+
+            // 1) barrido continuo
+            Vector3 d = q - prev[i];
+            float dl = d.magnitude;
+            if (dl > radioColision && Physics.Raycast(prev[i], d / dl, out var h, dl, capasColision, QueryTriggerInteraction.Ignore)
+                && Valido(h.collider))
+            { q = h.point + h.normal * radioColision; toca = true; }
+
+            // 2) sacar de colliders estaticos (2 pasadas por si toca dos a la vez, p. ej. esquina)
+            for (int pass = 0; pass < 2; pass++)
+            {
+                int c = Physics.OverlapSphereNonAlloc(q, radioColision, cols, capasColision, QueryTriggerInteraction.Ignore);
+                bool movio = false;
+                for (int k = 0; k < c; k++)
+                {
+                    var col = cols[k];
+                    if (!Valido(col)) continue;
+                    if (Physics.ComputePenetration(sonda, q, Quaternion.identity, col, col.transform.position, col.transform.rotation,
+                                                   out var dir, out var dist) && dist > 0f)
+                    { q += dir * (dist + 0.0005f); toca = movio = true; }
+                }
+                if (!movio) break;
+            }
+
+            if (q.y < piso) { q.y = piso; toca = true; }
+
+            if (toca && friccion)
+            {
+                Vector3 v = q - prev[i];
+                v *= 1f - rozamiento;
+                prev[i] = q - v;
+            }
+            p[i] = q;
+        }
+    }
+
+    bool Valido(Collider c) =>
+        c != null && c != sonda && !c.isTrigger && c.attachedRigidbody == null && !(c is CharacterController);
+
+    // ------------------------------------------------------------------ malla
+    void ConstruirMalla()
+    {
+        // 1) espina suavizada (Catmull-Rom)
+        spine.Clear();
+        if (modoRuta)
+        {
+            int s = ruta.Count > 40 ? 1 : suavizado;
+            CatmullRom(ruta, ruta.Count, s);
+        }
+        else
+        {
+            ruta.Clear();
+            for (int i = 0; i < n; i++) ruta.Add(p[i]);
+            CatmullRom(ruta, n, suavizado);
+        }
+        int anillos = spine.Count;
+        if (anillos < 2) return;
+
+        // 2) buffers
+        int L = Mathf.Clamp(lados, 6, 12);
+        int nv = anillos * L, nt = (anillos - 1) * L * 6;
+        if (verts == null || verts.Length < nv) { verts = new Vector3[nv]; norms = new Vector3[nv]; uvs = new Vector2[nv]; }
+        if (tris == null || tris.Length < nt) tris = new int[nt];
+
+        // 3) anillos con transporte paralelo (sin giros bruscos)
+        Matrix4x4 w2l = tubo.worldToLocalMatrix;
+        Vector3 N = Vector3.zero;
+        for (int r = 0; r < anillos; r++)
+        {
+            Vector3 T = spine[Mathf.Min(r + 1, anillos - 1)] - spine[Mathf.Max(r - 1, 0)];
+            if (T.sqrMagnitude < 1e-10f) T = Vector3.forward;
+            T.Normalize();
+            if (r == 0) N = Vector3.Cross(T, Mathf.Abs(T.y) < 0.9f ? Vector3.up : Vector3.right);
+            N -= Vector3.Dot(N, T) * T;
+            if (N.sqrMagnitude < 1e-8f) N = Vector3.Cross(T, Mathf.Abs(T.y) < 0.9f ? Vector3.up : Vector3.right);
+            N.Normalize();
+            Vector3 B = Vector3.Cross(T, N);
+            Vector3 c = spine[r];
+            for (int k = 0; k < L; k++)
+            {
+                float ang = k * (2f * Mathf.PI / L);
+                Vector3 dir = N * Mathf.Cos(ang) + B * Mathf.Sin(ang);
+                int idx = r * L + k;
+                verts[idx] = w2l.MultiplyPoint3x4(c + dir * radio);
+                norms[idx] = w2l.MultiplyVector(dir);
+                uvs[idx] = new Vector2(u, 0.5f);
+            }
+        }
+
+        // 4) subir a la malla (triangulos solo si cambia el numero de anillos)
+        if (anillos != anillosMalla)
+        {
+            int t = 0;
+            for (int r = 0; r < anillos - 1; r++)
+                for (int k = 0; k < L; k++)
+                {
+                    int a = r * L + k, b = r * L + (k + 1) % L, c2 = a + L, d = b + L;
+                    tris[t++] = a; tris[t++] = b; tris[t++] = c2;      // normal hacia fuera
+                    tris[t++] = b; tris[t++] = d; tris[t++] = c2;
+                }
+            mesh.Clear();
+            mesh.SetVertices(verts, 0, nv);
+            mesh.SetNormals(norms, 0, nv);
+            mesh.SetUVs(0, uvs, 0, nv);
+            mesh.SetTriangles(tris, 0, nt, 0, false);
+            anillosMalla = anillos;
+        }
+        else
+        {
+            mesh.SetVertices(verts, 0, nv);
+            mesh.SetNormals(norms, 0, nv);
+        }
+        mesh.RecalculateBounds();
+    }
+
+    void CatmullRom(List<Vector3> pts, int m, int sub)
+    {
+        if (m < 2) { if (m == 1) spine.Add(pts[0]); return; }
+        for (int i = 0; i < m - 1; i++)
+        {
+            Vector3 p0 = pts[Mathf.Max(i - 1, 0)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Mathf.Min(i + 2, m - 1)];
+            for (int s = 0; s < sub; s++)
+            {
+                float t = s / (float)sub, t2 = t * t, t3 = t2 * t;
+                spine.Add(0.5f * (2f * p1 + (-p0 + p2) * t + (2f * p0 - 5f * p1 + 4f * p2 - p3) * t2 + (-p0 + 3f * p1 - 3f * p2 + p3) * t3));
+            }
+        }
+        spine.Add(pts[m - 1]);
+    }
+}

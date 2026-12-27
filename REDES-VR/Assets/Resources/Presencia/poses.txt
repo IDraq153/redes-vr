@@ -1,0 +1,14 @@
+# Poses de la mano IZQUIERDA en espacio de camara (m y grados); la derecha es su espejo salvo "nombre_der".
+# nombre  muneca(x y z)  giro(x y z)  codo(x y z)  indice(f1 f2 f3 abrir) medio anular menique  pulgar(abrir rodar f1 f2 f3)
+reposo    -0.205 -0.215 0.440  -8 16 -22   -0.330 -0.310 0.200   12 18 12 2   16 24 14 0   22 30 18 -2   26 34 20 -5    4 6 6 10 12
+correr    -0.180 -0.190 0.400  -12 16 74    -0.270 -0.285 0.190   62 82 55 0   68 88 58 0   72 90 60 0    74 90 60 0     -4 4 6 14 20
+agachado  -0.165 -0.200 0.400  -4 24 -18   -0.310 -0.300 0.170   8 14 10 6    10 16 10 1   14 20 12 -4   18 24 14 -10   8 2 4 8 10
+senalar   -0.215 -0.235 0.420  -8 16 -22   -0.330 -0.330 0.190   12 18 12 2   16 24 14 0   22 30 18 -2   26 34 20 -5    4 6 6 10 12
+senalar_der 0.150 -0.170 0.420 -20 -20 15   0.300 -0.330 0.190   2 4 2 0      70 85 55 0   75 88 55 0    78 88 55 0     -10 18 25 30 30
+pinza     -0.215 -0.235 0.430  -8 16 -22   -0.330 -0.330 0.190   14 22 14 2   18 28 16 0   24 34 20 -2   28 36 22 -5    4 6 6 10 12
+pinza_der  0.130 -0.150 0.420  -38 -28 -72   0.270 -0.400 0.240   56 65 38 -2  68 74 44 0   72 78 46 0    74 80 46 0     -8 14 32 24 15
+# sostener: AGARRE del canto, en el marco del equipo (muneca x y z respecto del canto; x = hacia el centro, y = pulgar, z = dedos).
+# Las columnas del "codo" no se usan en esta pose: el codo se calcula hacia el hombro (ManosPC.Agarre).
+sostener  -0.052 -0.014 -0.025  25 60 166   -0.100 -0.170 -0.220   23.9 16.2 14.5 2   25.9 18.2 14.5 0   27.9 20.2 14.5 -2   29.9 22.2 14.5 -5    59.8 8 55 32.2 34.5
+empujar   -0.180 -0.190 0.470  -52 6 -8     -0.300 -0.350 0.260  10 14 8 4    12 16 10 0   16 18 10 -4   18 20 12 -9    22 0 2 6 8
+teclear   -0.130 -0.200 0.420  4 14 -6      -0.270 -0.300 0.180   22 26 14 3   26 30 16 0   28 32 18 -3   30 34 20 -7    4 4 8 10 10

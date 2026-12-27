@@ -1,0 +1,37 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5bb3403e289b0bd44849baf01d499187, type: 3}
+  m_Name: ConectoresM1
+  m_EditorClassIdentifier: Assembly-CSharp::ConectoresCatalogo
+  activo: 1
+  rj45Plug: {fileID: -7375960818186813708, guid: 54fa64c9ab0dad54685fe3e7589a28fe, type: 3}
+  rj45Bota: {fileID: 8899225077292453248, guid: 54fa64c9ab0dad54685fe3e7589a28fe, type: 3}
+  consolaPlug: {fileID: -7375960818186813708, guid: 0d0719a31186e0a489dcc8b1bfeb7880, type: 3}
+  consolaBota: {fileID: 8899225077292453248, guid: 0d0719a31186e0a489dcc8b1bfeb7880, type: 3}
+  usbBota: {fileID: 8899225077292453248, guid: 8a445b8ac723b494980dd18bdafd0b90, type: 3}
+  puertoLaptop: {fileID: -3804548054629734841, guid: b23f3f289302e9043890157deff04e7e, type: 3}
+  puertoTerminal: {fileID: 6708754898082445082, guid: 7518b488fa5410746a96b0617196b7ca, type: 3}
+  cristal: {fileID: 2100000, guid: 6984659f6a9a50643a09ca3e1d7b94a4, type: 2}
+  botaAzul: {fileID: 2100000, guid: bc2556d232a068545964a09ca43a129b, type: 2}
+  botaNaranja: {fileID: 2100000, guid: c5716bed60db24c418ff83de51188d40, type: 2}
+  botaCeleste: {fileID: 2100000, guid: eaacda6061972774d84bfd043c4b3e35, type: 2}
+  botaMorada: {fileID: 2100000, guid: f3e84b2297b96a74390dad9913f6e985, type: 2}
+  troncales:
+  - Aula_RK05
+  - Aula_RK06
+  - Aula_RK07
+  - Aula_RK08
+  - Aula_RK09
+  - DC_PPD21
+  - DC_R2_01
+  - DC_R2_02
+  - DC_R2_03

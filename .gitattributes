@@ -1,0 +1,29 @@
+# Sin Git LFS: ningún archivo pasa de 20 MB y así el clon y "Download ZIP" funcionan sin instalar nada.
+* text=auto
+
+# Se ejecutan en Linux: siempre LF
+*.sh         text eol=lf
+*.py         text eol=lf
+*.yml        text eol=lf
+*.yaml       text eol=lf
+*.ios        text eol=lf
+*.conf       text eol=lf
+Dockerfile*  text eol=lf
+
+# Unity (YAML de texto)
+*.unity  text eol=lf
+*.prefab text eol=lf
+*.mat    text eol=lf
+*.meta   text eol=lf
+
+# Binarios
+*.fbx    binary
+*.png    binary
+*.jpg    binary
+*.tif    binary
+*.exr    binary
+*.wav    binary
+*.mp4    binary
+*.webm   binary
+*.ttf    binary
+*.bytes  binary

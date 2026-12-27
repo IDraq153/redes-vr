@@ -1,0 +1,64 @@
+# Unity (solo en la raíz del proyecto, para no ignorar carpetas homónimas dentro de Assets)
+/REDES-VR/[Ll]ibrary/
+/REDES-VR/[Tt]emp/
+/REDES-VR/[Oo]bj/
+/REDES-VR/[Bb]uild/
+/REDES-VR/[Bb]uilds/
+/REDES-VR/[Ll]ogs/
+/REDES-VR/[Uu]ser[Ss]ettings/
+/REDES-VR/MemoryCaptures/
+/REDES-VR/Recordings/
+/REDES-VR/Assets/_Recovery*
+/REDES-VR/Assets/Scenes/Respaldo*
+*.csproj
+*.sln
+*.slnx
+*.suo
+*.user
+*.pidb
+*.booproj
+*.apk
+*.aab
+*.unitypackage
+
+# Muestra de XR Hands: no se puede publicar; la importa el Editor (ver THIRD_PARTY.md)
+/REDES-VR/Assets/Samples/XR Hands/
+/REDES-VR/Assets/Samples/XR Hands.meta
+
+# Editores
+.vs/
+.vscode/
+.idea/
+
+# Carpetas de trabajo y salidas
+/BUILD/
+/EVIDENCIA/
+Recovery/
+Respaldo/
+_respaldo/
+_resultados/
+_Archivo_scripts/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+
+# Laboratorio (WSL)
+ios_state/
+ios_state_respaldos/
+/WSL/logs/
+clab-*/
+bridge_links.json
+power_state.json*
+*.log
+.env
+.env.*
+
+# Temporales y sistema
+*.tmp
+*.bak
+*.blend1
+*.blend2
+.DS_Store
+Thumbs.db
